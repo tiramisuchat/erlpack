@@ -1,6 +1,6 @@
 {
 	"name": "@tiramisuchat/erlpack",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"description": "Erlpack is a fast encoder and decoder for the Erlang Term Format (version 131) for JavaScript.",
 	"main": "./dist/index.js",
 	"module": "./dist/index.mjs",
@@ -19,9 +19,9 @@
 		"prettier": "prettier . --write",
 		"pre-build": "run-s gyp:configure",
 		"build": "run-s ts:build gyp:configure gyp:build post-build",
-		"post-build": "node scripts/build-esm.mjs",
+		"post-build": "node scripts/build-esm.mjs && node scripts/write-binding.mjs",
 		"prepublishOnly": "npm run clean && npm run build",
-		"install": "node-pre-gyp install --fallback-to-build",
+		"install": "node-pre-gyp install --fallback-to-build && node scripts/write-binding.mjs",
 		"ts:build": "tsc",
 		"gyp:rebuild": "node-pre-gyp rebuild",
 		"gyp:configure": "node-pre-gyp configure",
@@ -53,6 +53,8 @@
 		"vendor",
 		"cpp",
 		"dist",
+		"binding.js",
+		"scripts/write-binding.mjs",
 		"prebuild",
 		"binding.gyp"
 	],

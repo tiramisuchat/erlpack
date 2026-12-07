@@ -1,8 +1,5 @@
-import { find } from '@mapbox/node-pre-gyp';
-import { join } from 'path';
-
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const erlpack = require(find(join(__dirname, '..', 'package.json')));
+const erlpack = require('../binding.js');
 const kPackCustom = Symbol.for('erlpack.pack.custom');
 
 export interface WithPackCustom {

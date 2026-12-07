@@ -6,5 +6,6 @@ await Promise.all([
 	rm(new URL('prebuild/', rootDir), { recursive: true, force: true }),
 	rm(new URL('dist/', rootDir), { recursive: true, force: true }),
 	rm(new URL('build/', rootDir), { recursive: true, force: true }),
-	rm(new URL('tsconfig.tsbuildinfo', rootDir), { force: true })
+	rm(new URL('tsconfig.tsbuildinfo', rootDir), { force: true }),
+	rm(new URL('binding.js', rootDir), { force: true })
 ]);

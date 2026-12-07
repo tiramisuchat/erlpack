@@ -4,12 +4,11 @@ const rootDir = new URL('../', import.meta.url);
 
 await writeFile(
 	new URL('dist/index.mjs', rootDir),
-	`import { createRequire } from 'module';
+	`import cjs from './index.js';
 
-const require = createRequire(import.meta.url);
-const mod = require('./index.js');
+const mod = typeof cjs === 'function' ? cjs : cjs.default;
 
-export default mod.default ?? mod;
+export default mod;
 export const pack = mod.pack;
 export const unpack = mod.unpack;
 `
