@@ -1,5 +1,5 @@
 {
-	"name": "@yukikaze-bot/erlpack",
+	"name": "@tiramisuchat/erlpack",
 	"version": "1.0.1",
 	"description": "Erlpack is a fast encoder and decoder for the Erlang Term Format (version 131) for JavaScript.",
 	"main": "./dist/index.js",
@@ -15,9 +15,9 @@
 		"lint": "eslint . --fix",
 		"prettier": "prettier . --write",
 		"pre-build": "run-s gyp:configure",
-		"build": "run-p ts:build gyp:build",
-		"post-build": "gen-esm-wrapper dist/index.js dist/index.mjs",
-		"prepublishOnly": "yarn build",
+		"build": "run-s ts:build gyp:configure gyp:build post-build",
+		"post-build": "node scripts/build-esm.mjs",
+		"prepublishOnly": "npm run clean && npm run build",
 		"install": "node-pre-gyp install --fallback-to-build",
 		"ts:build": "tsc",
 		"gyp:rebuild": "node-pre-gyp rebuild",
@@ -30,15 +30,15 @@
 	},
 	"binary": {
 		"module_name": "erlpack",
-		"module_path": "./prebuild/{module_name}-{node_abi}-{platform}-{arch}-{libc}-{libc_version}/",
-		"host": "https://github.com/yukikaze-bot/erlpack/releases/download/",
+		"module_path": "./prebuild/{module_name}-{node_abi}-{platform}-{arch}-{libc}/",
+		"host": "https://github.com/tiramisuchat/erlpack/releases/download/",
 		"remote_path": "v{version}",
-		"package_name": "{module_name}-{node_abi}-{platform}-{arch}-{libc}-{libc_version}.tar.gz",
+		"package_name": "{module_name}-{node_abi}-{platform}-{arch}-{libc}.tar.gz",
 		"pkg_path": "."
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/yukikaze-bot/erlpack.git"
+		"url": "git+https://github.com/tiramisuchat/erlpack.git"
 	},
 	"keywords": [
 		"erlpack",
@@ -50,14 +50,15 @@
 		"vendor",
 		"cpp",
 		"dist",
+		"prebuild",
 		"binding.gyp"
 	],
-	"author": "Yoshida Tomio <https://tomio.codes>",
+	"author": "auri",
 	"license": "Apache-2.0",
 	"bugs": {
-		"url": "https://github.com/yukikaze-bot/erlpack/issues"
+		"url": "https://github.com/tiramisuchat/erlpack/issues"
 	},
-	"homepage": "https://github.com/yukikaze-bot/erlpack#readme",
+	"homepage": "https://github.com/tiramisuchat/erlpack#readme",
 	"dependencies": {
 		"@mapbox/node-pre-gyp": "^1.0.5",
 		"node-addon-api": "^4.0.0"

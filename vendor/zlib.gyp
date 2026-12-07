@@ -3,6 +3,9 @@
 		{
     		'target_name': 'zlib',
       		'type': 'static_library',
+			'defines': [
+				'_LARGEFILE64_SOURCE=1',
+			],
       		'include_dirs': [
         		'zlib',
       		],

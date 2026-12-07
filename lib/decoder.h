@@ -9,6 +9,8 @@
 
 #include <cinttypes>
 #include <cstdio>
+#include <limits>
+#include <new>
 
 #include "../cpp/constants.h"
 #include "../cpp/sysdep.h"
@@ -89,7 +91,7 @@ public:
 	{
 		if (offset + sizeof(uint32_t) > size)
 		{
-			THROW(env, "Reading three bytes passes the end of the buffer.");
+			THROW(env, "Reading four bytes passes the end of the buffer.");
 			return 0;
 		}
 
@@ -103,7 +105,7 @@ public:
 	{
 		if (offset + sizeof(uint64_t) > size)
 		{
-			THROW(env, "Reading four bytes passes the end of the buffer.");
+			THROW(env, "Reading eight bytes passes the end of the buffer.");
 			return 0;
 		}
 
@@ -272,7 +274,7 @@ public:
 		uint64_t value = 0;
 		for (uint32_t i = 0; i < digits; ++i)
 		{
-			value |= uint64_t(read8()) << i * 8;
+			value |= static_cast<uint64_t>(read8()) << (i * 8);
 		}
 
 		if (digits <= 4)
@@ -282,7 +284,7 @@ public:
 				return Number::New(env, static_cast<uint32_t>(value));
 			}
 
-			const bool isSignBitAvailable((value & (1 << 31)) == 0);
+			const bool isSignBitAvailable((value & UINT32_C(0x80000000)) == 0);
 			if (isSignBitAvailable)
 			{
 				return Number::New(env, -static_cast<int32_t>(value));
@@ -291,8 +293,12 @@ public:
 
 		if (decodeBigint)
 		{
-			return sign == 0 ? BigInt::New(env, value)
-							 : BigInt::New(env, -static_cast<int64_t>(value));
+			if (sign == 0)
+			{
+				return BigInt::New(env, value);
+			}
+
+			return BigInt::New(env, 1, 1, &value);
 		}
 
 		char outBuffer[32] = {0}; // 9223372036854775807
@@ -304,7 +310,7 @@ public:
 			THROW(env, "Unable to convert big int to string");
 			return env.Undefined();
 		}
-		const uint8_t length(static_cast<const uint8_t>(res));
+		const auto length(static_cast<uint8_t>(res));
 
 		return String::New(env, outBuffer, length);
 	}
@@ -368,22 +374,59 @@ public:
 	Value decodeCompressed()
 	{
 		const uint32_t uncompressedSize(read32());
-
-		unsigned long sourceSize(uncompressedSize);
-		uint8_t *outBuffer = new uint8_t[uncompressedSize];
-		const int ret = uncompress(outBuffer, &sourceSize,
-								   (const unsigned char *)(data + offset),
-								   (uLong)(size - offset));
-
-		offset += sourceSize;
-		if (ret != Z_OK)
+		if (isInvalid)
 		{
-			delete[] outBuffer;
-			THROW(env, "Failed to uncompresss compressed item");
 			return env.Undefined();
 		}
 
-		Decoder children(env, outBuffer, uncompressedSize, true, true);
+		if (uncompressedSize == 0)
+		{
+			THROW(env, "Compressed item has an empty payload.");
+			return env.Undefined();
+		}
+
+		if (size - offset > std::numeric_limits<uInt>::max())
+		{
+			THROW(env, "Compressed item is too large.");
+			return env.Undefined();
+		}
+
+		uint8_t *outBuffer = new (std::nothrow) uint8_t[uncompressedSize];
+		if (outBuffer == nullptr)
+		{
+			THROW(env, "Unable to allocate buffer for compressed item.");
+			return env.Undefined();
+		}
+
+		z_stream stream = {};
+		stream.next_in = const_cast<Bytef *>(data + offset);
+		stream.avail_in = static_cast<uInt>(size - offset);
+		stream.next_out = outBuffer;
+		stream.avail_out = uncompressedSize;
+
+		int ret = inflateInit(&stream);
+		if (ret != Z_OK)
+		{
+			delete[] outBuffer;
+			THROW(env, "Failed to initialize decompression.");
+			return env.Undefined();
+		}
+
+		ret = inflate(&stream, Z_FINISH);
+		const size_t consumed(stream.total_in);
+		const uLong produced(stream.total_out);
+		inflateEnd(&stream);
+
+		if (ret != Z_STREAM_END || produced != uncompressedSize)
+		{
+			delete[] outBuffer;
+			THROW(env, "Failed to uncompress compressed item.");
+			return env.Undefined();
+		}
+
+		offset += consumed;
+
+		Decoder children(env, outBuffer, uncompressedSize, decodeBigint, true);
 		Value value(children.unpack());
 		delete[] outBuffer;
 		return value;
@@ -476,6 +519,10 @@ public:
 		case ATOM_EXT:
 			return decodeAtom();
 		case SMALL_ATOM_EXT:
+			return decodeSmallAtom();
+		case ATOM_UTF8_EXT:
+			return decodeAtom();
+		case SMALL_ATOM_UTF8_EXT:
 			return decodeSmallAtom();
 		case SMALL_TUPLE_EXT:
 			return decodeSmallTuple();

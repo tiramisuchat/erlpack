@@ -1,6 +1,13 @@
-import * as erlpack from '../dist';
+import erlpackDefault, * as erlpack from '../dist';
 
 describe('packs', () => {
+	it('default export is callable and has pack/unpack', () => {
+		expect(typeof erlpackDefault).toBe('function');
+		expect(erlpackDefault.pack).toBe(erlpack.pack);
+		expect(erlpackDefault.unpack).toBe(erlpack.unpack);
+		expect(erlpackDefault(1).equals(erlpack.pack(1))).toBe(true);
+	});
+
 	it('string with null byte', () => {
 		const packed = erlpack.pack('hello\u0000 world');
 		const expected = Buffer.from('\u0083m\u0000\u0000\u0000\u000Chello\u0000 world', 'binary');
@@ -81,6 +88,15 @@ describe('packs', () => {
 		expect(erlpack.pack(2147483647).equals(Buffer.from('\u0083b\u007F\u00FF\u00FF\u00FF', 'binary'))).toBe(true);
 	});
 
+	it('safe integers beyond int32', () => {
+		expect(erlpack.pack(1796627438882).equals(Buffer.from('836e0600221d574fa201', 'hex'))).toBe(true);
+		expect(erlpack.unpack(erlpack.pack(1796627438882))).toBe('1796627438882');
+		expect(erlpack.unpack(erlpack.pack(1796627438882), true)).toBe(1796627438882n);
+
+		expect(erlpack.pack(2147483648).equals(Buffer.from('836e040000000080', 'hex'))).toBe(true);
+		expect(erlpack.unpack(erlpack.pack(-2147483649), true)).toBe(-2147483649n);
+	});
+
 	it('big ints', () => {
 		expect(erlpack.pack(-67305985n).equals(Buffer.from('\u0083n\u0004\u0001\u0001\u0002\u0003\u0004', 'binary'))).toBe(true);
 		expect(erlpack.pack(67305985n).equals(Buffer.from('\u0083n\u0004\u0000\u0001\u0002\u0003\u0004', 'binary'))).toBe(true);
@@ -90,6 +106,22 @@ describe('packs', () => {
 		expect(
 			erlpack.pack(578437695752307201n).equals(Buffer.from('\u0083n\u0008\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008', 'binary'))
 		).toBe(true);
+	});
+
+	it('int64 big ints', () => {
+		const min = -(1n << 63n);
+		const max = (1n << 63n) - 1n;
+
+		expect(erlpack.unpack(erlpack.pack(min), true)).toBe(min);
+		expect(erlpack.unpack(erlpack.pack(max), true)).toBe(max);
+	});
+
+	it('rejects big ints larger than 64 bits', () => {
+		expect(() => erlpack.pack(1n << 64n)).toThrow(new Error('BigInt is out of range for ETF encoding.'));
+	});
+
+	it('empty string keys', () => {
+		expect(erlpack.unpack(erlpack.pack({ '': 1 }))).toEqual({ '': 1 });
 	});
 
 	it('list', () => {

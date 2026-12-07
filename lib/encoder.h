@@ -1,7 +1,10 @@
 #pragma once
 
 #include <napi.h>
+#include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include "../cpp/encoder.h"
 
@@ -11,6 +14,7 @@ class Encoder
 {
 	static constexpr size_t DEFAULT_RECURSE_LIMIT = 256;
 	static constexpr size_t INITIAL_BUFFER_SIZE = 2048;
+	static constexpr double MAX_SAFE_INTEGER = 9007199254740991.0;
 
 public:
 	Encoder(Env env) : env(env)
@@ -61,8 +65,14 @@ public:
 		if (value.IsBigInt())
 		{
 			bool lossless;
-			return erlpack_append_long_long(
-				&pk, (long long)value.As<BigInt>().Int64Value(&lossless));
+			const int64_t bigint(value.As<BigInt>().Int64Value(&lossless));
+			if (!lossless)
+			{
+				Error::New(env, "BigInt is out of range for ETF encoding.")
+					.ThrowAsJavaScriptException();
+				return -1;
+			}
+			return erlpack_append_long_long(&pk, bigint);
 		}
 		else if (value.IsNumber())
 		{
@@ -78,10 +88,10 @@ public:
 				{
 					return erlpack_append_integer(&pk, number);
 				}
-				else if (number >= 0 && number <= UINT32_MAX)
+				else if (number >= -MAX_SAFE_INTEGER && number <= MAX_SAFE_INTEGER)
 				{
-					return erlpack_append_unsigned_long_long(&pk,
-															 (unsigned long long)number);
+					return erlpack_append_long_long(&pk,
+													(long long)number);
 				}
 				else
 				{
@@ -176,7 +186,11 @@ public:
 				auto k(properties.Get(i));
 
 				const std::string kStr(k.ToString());
-				if (k.IsNumber() || std::all_of(kStr.begin(), kStr.end(), ::isdigit))
+				const bool isNumericKey(!kStr.empty() &&
+										std::all_of(kStr.begin(), kStr.end(),
+													[](unsigned char c)
+													{ return std::isdigit(c) != 0; }));
+				if (k.IsNumber() || isNumericKey)
 				{
 					k = k.ToNumber();
 				}
@@ -208,6 +222,12 @@ public:
 					return vRet;
 				}
 			}
+		}
+		else
+		{
+			Error::New(env, "Unsupported type for ETF encoding.")
+				.ThrowAsJavaScriptException();
+			return -1;
 		}
 
 		return 0;

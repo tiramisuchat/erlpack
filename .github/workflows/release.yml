@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout Project
         uses: actions/checkout@v2
+        with:
+          submodules: recursive
       - name: Use Node.js v${{ matrix.node }}
         uses: actions/setup-node@v2
         with:
@@ -65,6 +67,8 @@ jobs:
 
       - name: Checkout Project
         uses: actions/checkout@v2
+        with:
+          submodules: recursive
 
       - name: Restore CI Cache
         uses: actions/cache@v2.1.6

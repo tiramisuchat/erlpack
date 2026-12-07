@@ -21,11 +21,6 @@ export function pack(data?: Packable): Buffer {
 }
 pack.custom = kPackCustom;
 
-// eslint-disable-next-line @typescript-eslint/no-namespace
-export declare namespace pack {
-	const custom: typeof kPackCustom;
-}
-
 /**
  * Unpacks ETF formatted data.
  * @param {Uint8Array|Uint8ClampedArray|Buffer} data The data to unpack.
@@ -37,4 +32,4 @@ export const unpack = <T extends Exclude<Packable, WithPackCustom> = Exclude<Pac
 	decodeBigint = false
 ): T => erlpack.unpack(data, decodeBigint);
 
-export default pack;
+export default Object.assign(pack, { pack, unpack });

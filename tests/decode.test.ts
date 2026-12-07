@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 import * as erlpack from '../dist';
 
 const helloWorldList = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -104,8 +105,22 @@ describe('unpacks', () => {
 		).toThrow(new Error('Unable to decode big ints larger than 8 bytes'));
 	});
 
+	it('64-bit timestamps', () => {
+		const data = Buffer.from('8374000000016d00000001746e0600221d574fa201', 'hex');
+		expect(erlpack.unpack(data)).toEqual({ t: '1796627438882' });
+		expect(erlpack.unpack(data, true)).toEqual({ t: 1796627438882n });
+	});
+
+	it('negative 64-bit big ints', () => {
+		const data = Buffer.from('836e0801ffffffffffffffff', 'hex');
+		expect(erlpack.unpack(data)).toBe('-18446744073709551615');
+		expect(erlpack.unpack(data, true)).toBe(-18446744073709551615n);
+	});
+
 	it('atoms', () => {
 		expect(erlpack.unpack(Buffer.from('\u0083d\u0000\u000Dguild members', 'binary'))).toBe('guild members');
+		expect(erlpack.unpack(Buffer.from('83760005636166c3a9', 'hex'))).toBe('café');
+		expect(erlpack.unpack(Buffer.from('837705636166c3a9', 'hex'))).toBe('café');
 	});
 
 	it('tuples', () => {
@@ -150,6 +165,30 @@ describe('unpacks', () => {
 				)
 			)
 		).toEqual(expected);
+	});
+
+	it('compressed term followed by another term', () => {
+		const term = Buffer.from([0x61, 0x2a]); // small integer 42
+		const compressed = deflateSync(term);
+		const uncompressedSize = Buffer.alloc(4);
+		uncompressedSize.writeUInt32BE(term.length);
+
+		const data = Buffer.concat([
+			Buffer.from([0x83, 0x6c, 0x00, 0x00, 0x00, 0x02]),
+			Buffer.from([0x50]),
+			uncompressedSize,
+			compressed,
+			// small integer 3, NIL tail
+			Buffer.from([0x61, 0x03, 0x6a])
+		]);
+
+		expect(erlpack.unpack(data)).toEqual([42, 3]);
+	});
+
+	it('rejects non-byte typed arrays', () => {
+		expect(() => erlpack.unpack(new Uint16Array([0x8361]) as unknown as Uint8Array)).toThrow(
+			new Error('Data must be a Buffer, Uint8Array, or Uint8ClampedArray.')
+		);
 	});
 
 	it('references', () => {
@@ -243,7 +282,7 @@ describe('unpacks', () => {
 
 	it('excepts from malformed integer', () => {
 		expect(() => erlpack.unpack(Buffer.from('\u0083b\u0000\u0000\u0004', 'binary'))).toThrow(
-			new Error('Reading three bytes passes the end of the buffer.')
+			new Error('Reading four bytes passes the end of the buffer.')
 		);
 	});
 

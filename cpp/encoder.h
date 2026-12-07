@@ -104,7 +104,9 @@ static inline int erlpack_append_long_long(erlpack_buffer* b, long long d)
     unsigned char buf[1 + 2 + sizeof(unsigned long long)];
     buf[0] = SMALL_BIG_EXT;
     buf[2] = d < 0 ? 1 : 0;
-    unsigned long long ull = d < 0 ? -d : d;
+    unsigned long long ull = d < 0
+        ? 0ULL - (unsigned long long)d
+        : (unsigned long long)d;
     unsigned char bytes_enc = 0;
     while (ull > 0) {
         buf[3 + bytes_enc] = ull & 0xFF;
